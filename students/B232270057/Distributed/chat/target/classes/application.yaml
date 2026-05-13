@@ -1,0 +1,39 @@
+server:
+  port: ${PORT:8080}
+
+app:
+  node:
+    host: ${NODE_HOST:localhost}
+    port: ${PORT:8080}
+    name: ${NODE_NAME:node}
+  seed:
+    peers: ${SEED_PEERS:}
+  thread:
+    pool:
+      size: 10
+  health:
+    check:
+      interval: 30000
+      max-failures: 3
+
+spring:
+  datasource:
+    url: jdbc:sqlite:./data/notifications-${PORT:8080}.db
+    driver-class-name: org.sqlite.JDBC
+  jpa:
+    database-platform: org.hibernate.community.dialect.SQLiteDialect
+    hibernate:
+      ddl-auto: update
+    show-sql: false
+    properties:
+      hibernate:
+        connection:
+          init-sql: >-
+            PRAGMA journal_mode=WAL;
+            PRAGMA busy_timeout=5000;
+
+springdoc:
+  api-docs:
+    path: /api-docs
+  swagger-ui:
+    path: /swagger-ui.html
