@@ -1,0 +1,16 @@
+services:
+  # LAN горим: .env файлд MY_IP болон SEED_PEERS тохируулна
+  node:
+    build: ./chat
+    container_name: notification-node
+    environment:
+      PORT: 8080
+      NODE_HOST: ${MY_IP}
+      NODE_NAME: ${MY_IP}
+      SEED_PEERS: ${SEED_PEERS:-}
+    volumes:
+      - node-data:/app/data
+    network_mode: host   # контейнер бодит LAN IP ашиглана
+
+volumes:
+  node-data:

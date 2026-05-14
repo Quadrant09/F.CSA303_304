@@ -1,0 +1,78 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="en"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>PeerDiscoveryRunner.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">notification</a> &gt; <a href="index.source.html" class="el_package">com.distributed.notification.config</a> &gt; <span class="el_source">PeerDiscoveryRunner.java</span></div><h1>PeerDiscoveryRunner.java</h1><pre class="source lang-java linenums">package com.distributed.notification.config;
+
+import com.distributed.notification.model.Peer;
+import com.distributed.notification.service.PeerManager;
+import java.util.Arrays;
+import java.util.List;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.annotation.Value;
+import org.springframework.boot.ApplicationArguments;
+import org.springframework.boot.ApplicationRunner;
+import org.springframework.core.ParameterizedTypeReference;
+import org.springframework.http.HttpMethod;
+import org.springframework.stereotype.Component;
+import org.springframework.web.client.RestTemplate;
+
+// Startup дээр seed peer-үүдтэй холбогдож, тэдний peer жагсаалтыг татна
+@Component
+public class PeerDiscoveryRunner implements ApplicationRunner {
+
+<span class="nc" id="L21">    private static final Logger log = LoggerFactory.getLogger(PeerDiscoveryRunner.class);</span>
+
+    private final PeerManager peerManager;
+    private final RestTemplate restTemplate;
+
+    @Value(&quot;${app.seed.peers:}&quot;)
+    private String seedPeers;
+
+<span class="nc" id="L29">    public PeerDiscoveryRunner(PeerManager peerManager, RestTemplate restTemplate) {</span>
+<span class="nc" id="L30">        this.peerManager = peerManager;</span>
+<span class="nc" id="L31">        this.restTemplate = restTemplate;</span>
+<span class="nc" id="L32">    }</span>
+
+    @Override
+    public void run(ApplicationArguments args) {
+<span class="nc bnc" id="L36" title="All 4 branches missed.">        if (seedPeers == null || seedPeers.isBlank()) {</span>
+<span class="nc" id="L37">            log.info(&quot;No seed peers configured&quot;);</span>
+<span class="nc" id="L38">            return;</span>
+        }
+
+<span class="nc" id="L41">        Arrays.stream(seedPeers.split(&quot;,&quot;))</span>
+<span class="nc" id="L42">                .map(String::trim)</span>
+<span class="nc bnc" id="L43" title="All 2 branches missed.">                .filter(s -&gt; !s.isBlank())</span>
+<span class="nc" id="L44">                .forEach(this::connectToSeed);</span>
+<span class="nc" id="L45">    }</span>
+
+    private void connectToSeed(String seedAddress) {
+        try {
+            // Seed-ийн peer жагсаалтыг татна
+<span class="nc" id="L50">            String url = &quot;http://&quot; + seedAddress + &quot;/api/peers&quot;;</span>
+<span class="nc" id="L51">            List&lt;Peer&gt; remotePeers = restTemplate.exchange(</span>
+                    url, HttpMethod.GET, null,
+<span class="nc" id="L53">                    new ParameterizedTypeReference&lt;List&lt;Peer&gt;&gt;() {}).getBody();</span>
+
+<span class="nc bnc" id="L55" title="All 2 branches missed.">            if (remotePeers != null) {</span>
+<span class="nc" id="L56">                remotePeers.forEach(p -&gt; peerManager.addPeer(p.getAddress()));</span>
+            }
+<span class="nc" id="L58">            peerManager.addPeer(seedAddress);</span>
+
+            // Seed-д өөрийгөө бүртгүүлнэ
+<span class="nc" id="L61">            registerSelfAt(seedAddress);</span>
+<span class="nc" id="L62">            log.info(&quot;Connected to seed peer: {}&quot;, seedAddress);</span>
+<span class="nc" id="L63">        } catch (Exception e) {</span>
+<span class="nc" id="L64">            log.warn(&quot;Failed to connect to seed {}: {}&quot;, seedAddress, e.getMessage());</span>
+<span class="nc" id="L65">        }</span>
+<span class="nc" id="L66">    }</span>
+
+    private void registerSelfAt(String peerAddress) {
+        try {
+<span class="nc" id="L70">            String url = &quot;http://&quot; + peerAddress + &quot;/api/peers&quot;;</span>
+<span class="nc" id="L71">            String self = peerManager.selfAddress();</span>
+<span class="nc" id="L72">            restTemplate.postForEntity(url, new java.util.HashMap&lt;&gt;(java.util.Map.of(&quot;address&quot;, self)), Void.class);</span>
+<span class="nc" id="L73">        } catch (Exception e) {</span>
+<span class="nc" id="L74">            log.warn(&quot;Failed to register self at {}: {}&quot;, peerAddress, e.getMessage());</span>
+<span class="nc" id="L75">        }</span>
+<span class="nc" id="L76">    }</span>
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.12.202403310830</span></div></body></html>

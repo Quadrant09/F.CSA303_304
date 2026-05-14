@@ -1,0 +1,41 @@
+.message-list {
+  flex: 1;
+  overflow-y: auto;
+  padding: 20px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.empty {
+  color: #555;
+  text-align: center;
+  margin-top: 40px;
+}
+
+.bubble {
+  max-width: 70%;
+  padding: 10px 14px;
+  border-radius: 12px;
+  font-size: 14px;
+  line-height: 1.5;
+}
+
+.bubble.self    { align-self: flex-end; background: #0f3460; }
+.bubble.other   { align-self: flex-start; background: #1a1a3e; }
+.bubble.announcement { background: #3a2a00; border-left: 3px solid #ffc107; }
+
+.bubble-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 4px;
+  gap: 8px;
+}
+
+.from   { font-size: 11px; color: #888; font-weight: 600; }
+.badge  { font-size: 13px; }
+
+.bubble-text { color: #e0e0e0; word-break: break-word; }
+
+.target-id { font-size: 10px; color: #666; margin-top: 4px; }

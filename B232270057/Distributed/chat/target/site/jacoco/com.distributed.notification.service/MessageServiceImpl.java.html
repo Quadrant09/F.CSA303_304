@@ -1,0 +1,138 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="en"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>MessageServiceImpl.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">notification</a> &gt; <a href="index.source.html" class="el_package">com.distributed.notification.service</a> &gt; <span class="el_source">MessageServiceImpl.java</span></div><h1>MessageServiceImpl.java</h1><pre class="source lang-java linenums">package com.distributed.notification.service;
+
+import com.distributed.notification.model.Message;
+import com.distributed.notification.model.MessageType;
+import com.distributed.notification.model.Peer;
+import com.distributed.notification.pattern.factory.HandlerFactory;
+import com.distributed.notification.pattern.observer.EventBus;
+import com.distributed.notification.repository.MessageRepository;
+import jakarta.annotation.PostConstruct;
+import java.time.Instant;
+import java.util.List;
+import java.util.Set;
+import java.util.UUID;
+import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.ExecutorService;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import org.springframework.stereotype.Service;
+import org.springframework.web.client.RestTemplate;
+
+@Service
+public class MessageServiceImpl implements MessageService {
+
+<span class="fc" id="L24">    private static final Logger log = LoggerFactory.getLogger(MessageServiceImpl.class);</span>
+
+    private final MessageRepository messageRepository;
+    private final PeerManager peerManager;
+    private final HandlerFactory handlerFactory;
+    private final EventBus eventBus;
+    private final RestTemplate restTemplate;
+    private final ExecutorService executorService;
+
+    // ConcurrentHashMap.newKeySet() — race condition-оос сэргийлсэн thread-safe Set
+<span class="fc" id="L34">    private final Set&lt;UUID&gt; processedIds = ConcurrentHashMap.newKeySet();</span>
+
+    public MessageServiceImpl(
+            MessageRepository messageRepository,
+            PeerManager peerManager,
+            HandlerFactory handlerFactory,
+            EventBus eventBus,
+            RestTemplate restTemplate,
+<span class="fc" id="L42">            ExecutorService executorService) {</span>
+<span class="fc" id="L43">        this.messageRepository = messageRepository;</span>
+<span class="fc" id="L44">        this.peerManager = peerManager;</span>
+<span class="fc" id="L45">        this.handlerFactory = handlerFactory;</span>
+<span class="fc" id="L46">        this.eventBus = eventBus;</span>
+<span class="fc" id="L47">        this.restTemplate = restTemplate;</span>
+<span class="fc" id="L48">        this.executorService = executorService;</span>
+<span class="fc" id="L49">    }</span>
+
+    // Node дахин эхлэхэд DB-аас processedIds сэргээнэ
+    @PostConstruct
+    public void restoreProcessedIds() {
+<span class="pc" id="L54">        messageRepository.findAll().forEach(m -&gt; processedIds.add(m.getId()));</span>
+<span class="fc" id="L55">        log.info(&quot;Restored {} processed message IDs from DB&quot;, processedIds.size());</span>
+<span class="fc" id="L56">    }</span>
+
+    @Override
+    public void processIncoming(Message message) {
+<span class="fc bfc" id="L60" title="All 2 branches covered.">        if (message.getId() == null) {</span>
+<span class="fc" id="L61">            throw new IllegalArgumentException(&quot;Message id is required&quot;);</span>
+        }
+<span class="fc bfc" id="L63" title="All 2 branches covered.">        if (message.getType() == null) {</span>
+<span class="fc" id="L64">            throw new IllegalArgumentException(&quot;Message type is required&quot;);</span>
+        }
+
+        // Давтагдсан мессежийг хаяна — мөчлөг сэргийлэлт (A→B→C→A)
+<span class="fc bfc" id="L68" title="All 2 branches covered.">        if (!processedIds.add(message.getId())) {</span>
+<span class="fc" id="L69">            log.debug(&quot;Skipping duplicate message: {}&quot;, message.getId());</span>
+<span class="fc" id="L70">            return;</span>
+        }
+
+<span class="fc" id="L73">        message.setSentBySelf(false);</span>
+<span class="fc" id="L74">        message.setReceivedAt(Instant.now().toEpochMilli());</span>
+<span class="fc" id="L75">        messageRepository.save(message);</span>
+
+<span class="fc" id="L77">        handlerFactory.getHandler(message.getType()).handle(message);</span>
+<span class="fc" id="L78">        eventBus.publish(message);</span>
+
+<span class="fc" id="L80">        broadcast(message);</span>
+<span class="fc" id="L81">    }</span>
+
+    @Override
+    public Message send(Message message) {
+<span class="pc bpc" id="L85" title="1 of 2 branches missed.">        if (message.getId() == null) {</span>
+<span class="fc" id="L86">            message.setId(UUID.randomUUID());</span>
+        }
+<span class="pc bpc" id="L88" title="1 of 2 branches missed.">        if (message.getType() == null) {</span>
+<span class="nc" id="L89">            message.setType(MessageType.MESSAGE);</span>
+        }
+<span class="pc bpc" id="L91" title="1 of 2 branches missed.">        if (message.getFromAddress() == null) {</span>
+<span class="fc" id="L92">            message.setFromAddress(peerManager.selfAddress());</span>
+        }
+<span class="pc bpc" id="L94" title="1 of 2 branches missed.">        if (message.getTimestamp() == null) {</span>
+<span class="fc" id="L95">            message.setTimestamp(Instant.now().getEpochSecond());</span>
+        }
+
+<span class="fc" id="L98">        message.setSentBySelf(true);</span>
+<span class="fc" id="L99">        message.setReceivedAt(Instant.now().toEpochMilli());</span>
+
+<span class="fc" id="L101">        processedIds.add(message.getId());</span>
+<span class="fc" id="L102">        messageRepository.save(message);</span>
+
+<span class="fc" id="L104">        handlerFactory.getHandler(message.getType()).handle(message);</span>
+<span class="fc" id="L105">        eventBus.publish(message);</span>
+
+<span class="fc" id="L107">        broadcast(message);</span>
+<span class="fc" id="L108">        return message;</span>
+    }
+
+    @Override
+    public List&lt;Message&gt; getAllMessages() {
+<span class="fc" id="L113">        return messageRepository.findAll();</span>
+    }
+
+    private void broadcast(Message message) {
+<span class="fc" id="L117">        List&lt;Peer&gt; peers = peerManager.getActivePeers();</span>
+<span class="fc bfc" id="L118" title="All 2 branches covered.">        for (Peer peer : peers) {</span>
+            // Мессежийг илгээсэн хаяг руу дахин илгээхгүй
+<span class="pc bpc" id="L120" title="1 of 2 branches missed.">            if (peer.getAddress().equals(message.getFromAddress())) {</span>
+<span class="nc" id="L121">                continue;</span>
+            }
+            // ExecutorService — thread pool ашиглан зэрэг илгээнэ
+<span class="fc" id="L124">            executorService.submit(() -&gt; sendToPeer(peer, message));</span>
+<span class="fc" id="L125">        }</span>
+<span class="fc" id="L126">    }</span>
+
+    private void sendToPeer(Peer peer, Message message) {
+<span class="fc" id="L129">        String url = &quot;http://&quot; + peer.getAddress() + &quot;/api/notifications&quot;;</span>
+        try {
+<span class="fc" id="L131">            restTemplate.postForEntity(url, message, Void.class);</span>
+<span class="fc" id="L132">            log.debug(&quot;Message sent to {}&quot;, peer.getAddress());</span>
+<span class="nc" id="L133">        } catch (Exception e) {</span>
+<span class="nc" id="L134">            log.warn(&quot;Failed to send to {}: {}&quot;, peer.getAddress(), e.getMessage());</span>
+<span class="fc" id="L135">        }</span>
+<span class="fc" id="L136">    }</span>
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.12.202403310830</span></div></body></html>

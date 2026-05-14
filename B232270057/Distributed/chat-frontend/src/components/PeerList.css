@@ -1,0 +1,33 @@
+.peer-list { display: flex; flex-direction: column; gap: 6px; }
+
+.peer-title {
+  font-size: 12px;
+  font-weight: 700;
+  color: #666;
+  text-transform: uppercase;
+  letter-spacing: 0.5px;
+  margin-bottom: 4px;
+}
+
+.no-peers { font-size: 12px; color: #444; }
+
+.peer-item {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 12px;
+  padding: 4px 0;
+}
+
+.peer-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  flex-shrink: 0;
+}
+
+.peer-item.active .peer-dot   { background: #4caf50; }
+.peer-item.inactive .peer-dot { background: #666; }
+
+.peer-addr { color: #aaa; word-break: break-all; }
+.peer-item.inactive .peer-addr { color: #555; }
